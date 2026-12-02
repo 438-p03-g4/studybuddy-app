@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Slider from '@react-native-community/slider';
 import {
+  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -160,7 +161,16 @@ export function SettingsModal({ visible, onClose, onDeleted }: SettingsModalProp
                   </Pressable>
                 ))}
                 <Pressable
-                  onPress={() => setPlaceholder('Delete account')}
+                  onPress={() => {
+                    Alert.alert(
+                      'Delete account?',
+                      'This permanently deletes your account, memberships, study history, and groups you created. This action cannot be undone.',
+                      [
+                        { text: 'Cancel', style: 'cancel' },
+                        { text: 'Delete account', style: 'destructive', onPress: () => void deleteAccount() },
+                      ],
+                    );
+                  }}
                   disabled={isDeleting || isSaving || DEV_AUTH_BYPASS_ENABLED}
                   style={[styles.action, { borderColor: '#C94A4A', opacity: DEV_AUTH_BYPASS_ENABLED ? 0.5 : 1 }]}
                   accessibilityRole="button"
