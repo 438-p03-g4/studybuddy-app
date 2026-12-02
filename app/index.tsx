@@ -11,7 +11,7 @@ import {
 import { AppShell } from '@/components/AppShell';
 import { colors, spacing } from '@/constants/theme';
 import { TodoListItem } from '@/components/TodoListItem';
-import { loadTodos } from '@/storage/todoStore';
+import { loadTodos, removeTodo } from '@/storage/todoStore';
 import type { TodoItem } from '@/types/todo';
 import { useSettings } from '@/settings/SettingsContext';
 
@@ -26,6 +26,11 @@ export default function HomeScreen() {
     setTodos(await loadTodos());
     setIsLoading(false);
   }, []);
+
+  const completeTodo = async (todoId: string) => {
+    await removeTodo(todoId);
+    setTodos((currentTodos) => currentTodos.filter((todo) => todo.id !== todoId));
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -57,7 +62,13 @@ export default function HomeScreen() {
           ) : todos.length === 0 ? (
             <Text style={[styles.mutedText, { color: themeColors.mutedText, fontSize: 16 * settings.textScale }]}>No todos yet. Tap "+ Add Todo" to create one.</Text>
           ) : (
-            todos.map((todo) => <TodoListItem item={todo} key={todo.id} />)
+            todos.map((todo) => (
+              <TodoListItem
+                item={todo}
+                key={todo.id}
+                onComplete={() => void completeTodo(todo.id)}
+              />
+            ))
           )}
 
           <View style={styles.timerSection}>

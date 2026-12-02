@@ -21,6 +21,11 @@ export async function saveTodos(todos: TodoItem[]): Promise<void> {
   await AsyncStorage.setItem(TODO_STORAGE_KEY, JSON.stringify(todos));
 }
 
+export async function removeTodo(todoId: string): Promise<void> {
+  const todos = await loadTodos();
+  await saveTodos(todos.filter((todo) => todo.id !== todoId));
+}
+
 function isTodoItem(value: unknown): value is TodoItem {
   if (!value || typeof value !== 'object') return false;
   const item = value as Record<string, unknown>;
