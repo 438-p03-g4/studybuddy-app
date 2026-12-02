@@ -1,5 +1,5 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -14,12 +14,20 @@ import { TodoListItem } from '@/components/TodoListItem';
 import { loadTodos } from '@/storage/todoStore';
 import type { TodoItem } from '@/types/todo';
 import { useSettings } from '@/settings/SettingsContext';
+import { useStudyTimers } from '@/timers/StudyTimerContext';
 
 export default function HomeScreen() {
   const router = useRouter();
   const { colors: themeColors, settings } = useSettings();
+  const { timers, cancelTimer } = useStudyTimers();
   const [todos, setTodos] = useState<TodoItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, []);
 
   const refreshTodos = useCallback(async () => {
     setIsLoading(true);
@@ -61,8 +69,47 @@ export default function HomeScreen() {
           )}
 
           <View style={styles.timerSection}>
-            <Text style={[styles.sectionHeading, { color: themeColors.textDark, fontSize: 20 * settings.textScale }]}>Active Study Timers</Text>
-            <Text style={[styles.noTimers, { color: themeColors.mutedText, fontSize: 16 * settings.textScale }]}>No Active Timers</Text>
+            <View style={styles.timerHeader}>
+              <Text style={[styles.sectionHeading, { color: themeColors.textDark, fontSize: 20 * settings.textScale }]}>Active Study Timers</Text>
+              <Pressable
+                onPress={() => router.push('/create-study-timer' as Href)}
+                style={[styles.addButton, { backgroundColor: themeColors.accent }]}
+                accessibilityRole="button"
+                accessibilityLabel="Create Study Timer"
+              >
+                <Text style={[styles.addButtonText, { color: themeColors.pageWhite, fontSize: 14 * settings.textScale }]}>+ Start Timer</Text>
+              </Pressable>
+            </View>
+            {timers.length === 0 ? (
+              <Text style={[styles.noTimers, { color: themeColors.mutedText, fontSize: 16 * settings.textScale }]}>No active timers. Start one to begin a focused session.</Text>
+            ) : (
+              <View style={styles.timerList}>
+                {timers.map((timer) => {
+                  const remainingSeconds = Math.max(0, Math.ceil((timer.endsAt - now) / 1000));
+                  const minutes = Math.floor(remainingSeconds / 60).toString().padStart(2, '0');
+                  const seconds = (remainingSeconds % 60).toString().padStart(2, '0');
+
+                  return (
+                    <View key={timer.id} style={[styles.timerCard, { backgroundColor: themeColors.todoBackground, borderColor: themeColors.border }]}>
+                      <View style={styles.timerCardCopy}>
+                        <Text style={[styles.timerGoal, { color: themeColors.textDark, fontSize: 16 * settings.textScale }]}>{timer.goal}</Text>
+                        <Text style={[styles.timerCountdown, { color: themeColors.accent, fontSize: 24 * settings.textScale }]} accessibilityLabel={`${remainingSeconds} seconds remaining`}>
+                          {minutes}:{seconds}
+                        </Text>
+                      </View>
+                      <Pressable
+                        onPress={() => cancelTimer(timer.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Cancel timer for ${timer.goal}`}
+                        style={styles.cancelTimerButton}
+                      >
+                        <Text style={[styles.cancelTimerText, { color: themeColors.mutedText, fontSize: 13 * settings.textScale }]}>Cancel</Text>
+                      </Pressable>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
           </View>
         </ScrollView>
     </AppShell>
@@ -108,9 +155,46 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   timerSection: {
-    alignItems: 'center',
     paddingTop: 26,
-    gap: 30,
+    gap: 16,
+  },
+  timerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  timerList: {
+    gap: 10,
+  },
+  timerCard: {
+    minHeight: 74,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  timerCardCopy: {
+    flex: 1,
+    gap: 4,
+  },
+  timerGoal: {
+    fontWeight: '600',
+  },
+  timerCountdown: {
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  cancelTimerButton: {
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  cancelTimerText: {
+    fontWeight: '600',
   },
   noTimers: {
     color: colors.mutedText,
