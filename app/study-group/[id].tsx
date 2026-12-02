@@ -28,6 +28,11 @@ const MOCK_FORUM: StudyGroupForum = {
     { id: 1, displayName: 'Alex Johnson' },
     { id: 2, displayName: 'Jamie Lee' },
     { id: 3, displayName: 'Taylor Smith' },
+    { id: 4, displayName: 'Morgan Davis' },
+    { id: 5, displayName: 'Riley Chen' },
+    { id: 6, displayName: 'Jordan Williams' },
+    { id: 7, displayName: 'Casey Brown' },
+    { id: 8, displayName: 'Avery Martinez' },
   ],
   messages: [
     { id: 1, content: 'Welcome to the group! What topics should we cover at our next study session?', authorId: 1, authorName: 'Alex Johnson', createdAt: '2026-11-24T18:30:00Z' },
