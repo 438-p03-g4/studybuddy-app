@@ -29,7 +29,7 @@ test('displays group information and members in the forum popup', async ({ page 
   await expect(popup).toBeVisible();
   await expect(popup.getByText('Group Information', { exact: true })).toBeVisible();
   await expect(popup.getByText('CST438', { exact: true })).toBeVisible();
-  await expect(popup.getByText('Alex Johnson 👑', { exact: true })).toBeVisible();
+  await expect(popup.getByText('E2E User 👑', { exact: true })).toBeVisible();
   await expect(popup.getByText('Jamie Lee', { exact: true })).toBeVisible();
   await expect(popup.getByText('Taylor Smith', { exact: true })).toBeVisible();
   await expect(popup.getByText('Your Name', { exact: true })).toBeVisible();

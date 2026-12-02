@@ -14,39 +14,45 @@ import {
 } from 'react-native';
 import { createForumMessage, fetchStudyGroupForum, leaveStudyGroup, transferStudyGroupOwnership } from '@/api/forum';
 import { AppShell } from '@/components/AppShell';
+import { useCurrentUser } from '@/auth/AuthContext';
 import { useSettings } from '@/settings/SettingsContext';
 import type { ForumMessage, StudyGroupForum } from '@/types/forum';
 
-const MOCK_FORUM: StudyGroupForum = {
-  group: {
-    id: 0,
-    name: 'CST438 Study Buddies',
-    course: 'CST438',
-    description: 'A friendly place to compare notes, ask questions, and prepare for upcoming assignments.',
-    ownerId: 1,
-  },
-  members: [
-    { id: 1, displayName: 'Alex Johnson', owner: true },
-    { id: 2, displayName: 'Jamie Lee', owner: false },
-    { id: 3, displayName: 'Taylor Smith', owner: false },
-    { id: 4, displayName: 'Morgan Davis', owner: false },
-    { id: 5, displayName: 'Riley Chen', owner: false },
-    { id: 6, displayName: 'Jordan Williams', owner: false },
-    { id: 7, displayName: 'Casey Brown', owner: false },
-    { id: 8, displayName: 'Avery Martinez', owner: false },
-  ],
-  messages: [
-    { id: 1, content: 'Welcome to the group! What topics should we cover at our next study session?', authorId: 1, authorName: 'Alex Johnson', createdAt: '2026-11-24T18:30:00Z' },
-    { id: 2, content: 'I would like to review the API routing examples from this week.', authorId: 2, authorName: 'Jamie Lee', createdAt: '2026-11-24T19:02:00Z' },
-    { id: 3, content: 'That works for me. I can bring a few practice questions.', authorId: 3, authorName: 'Taylor Smith', createdAt: '2026-11-24T19:18:00Z' },
-  ],
-  currentUserId: 1,
-};
+function createMockForum(userId: number, userName: string): StudyGroupForum {
+  return {
+    group: {
+      id: 0,
+      name: 'CST438 Study Buddies',
+      course: 'CST438',
+      description: 'A friendly place to compare notes, ask questions, and prepare for upcoming assignments.',
+      ownerId: userId,
+    },
+    members: [
+      { id: userId, displayName: userName, owner: true },
+      { id: 1002, displayName: 'Jamie Lee', owner: false },
+      { id: 1003, displayName: 'Taylor Smith', owner: false },
+      { id: 1004, displayName: 'Morgan Davis', owner: false },
+      { id: 1005, displayName: 'Riley Chen', owner: false },
+      { id: 1006, displayName: 'Jordan Williams', owner: false },
+      { id: 1007, displayName: 'Casey Brown', owner: false },
+      { id: 1008, displayName: 'Avery Martinez', owner: false },
+    ],
+    messages: [
+      { id: 1, content: 'Welcome to the group! What topics should we cover at our next study session?', authorId: userId, authorName: userName, createdAt: '2026-11-24T18:30:00Z' },
+      { id: 2, content: 'I would like to review the API routing examples from this week.', authorId: 1002, authorName: 'Jamie Lee', createdAt: '2026-11-24T19:02:00Z' },
+      { id: 3, content: 'That works for me. I can bring a few practice questions.', authorId: 1003, authorName: 'Taylor Smith', createdAt: '2026-11-24T19:18:00Z' },
+    ],
+    currentUserId: userId,
+  };
+}
 
 export default function StudyGroupForumScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors, settings } = useSettings();
+  const user = useCurrentUser();
+  const currentUserId = user?.id ?? 0;
+  const currentUserName = settings.displayName.trim() || user?.displayName?.trim() || user?.email?.split('@')[0] || 'Developer';
   const [forum, setForum] = useState<StudyGroupForum | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
@@ -61,7 +67,7 @@ export default function StudyGroupForumScreen() {
   useEffect(() => {
     if (!id) return;
     if (id === 'mock') {
-      setForum(MOCK_FORUM);
+      setForum(createMockForum(currentUserId, currentUserName));
       setIsLoading(false);
       return;
     }
@@ -73,7 +79,7 @@ export default function StudyGroupForumScreen() {
       })
       .finally(() => setIsLoading(false));
     return () => controller.abort();
-  }, [id]);
+  }, [currentUserId, currentUserName, id]);
 
   const showFeedback = (type: 'success' | 'error', message: string) => {
     setFeedback({ type, message });
