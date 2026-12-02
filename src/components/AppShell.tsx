@@ -93,7 +93,14 @@ export function AppShell({ children }: AppShellProps) {
           </View>
         </Pressable>
       </Modal>
-      <SettingsModal visible={settingsVisible} onClose={() => setSettingsVisible(false)} />
+      <SettingsModal
+        visible={settingsVisible}
+        onClose={() => setSettingsVisible(false)}
+        onDeleted={() => {
+          setSettingsVisible(false);
+          router.replace('/login');
+        }}
+      />
     </SafeAreaView>
   );
 }
