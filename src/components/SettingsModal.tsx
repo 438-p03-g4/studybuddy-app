@@ -13,12 +13,12 @@ import {
 } from 'react-native';
 import { type ThemeColors } from '@/constants/theme';
 import { useSettings, type AppSettings } from '@/settings/SettingsContext';
-import { updateDisplayName } from '@/auth/client';
+import { deleteCurrentUser, updateDisplayName } from '@/auth/client';
 import { DEV_AUTH_BYPASS_ENABLED } from '@/auth/devBypass';
 
-type SettingsModalProps = { visible: boolean; onClose: () => void };
+type SettingsModalProps = { visible: boolean; onClose: () => void; onDeleted: () => void };
 
-export function SettingsModal({ visible, onClose }: SettingsModalProps) {
+export function SettingsModal({ visible, onClose, onDeleted }: SettingsModalProps) {
   const { settings, colors, saveSettings } = useSettings();
   const { width, height } = useWindowDimensions();
   const [tab, setTab] = useState<'app' | 'user'>('app');
@@ -26,6 +26,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
   const [placeholder, setPlaceholder] = useState<string | null>(null);
   const [saveError, setSaveError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const isDesktop = width >= 700;
 
   useEffect(() => {
@@ -57,6 +58,19 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
       setSaveError(error instanceof Error ? error.message : 'Unable to save your display name.');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const deleteAccount = async () => {
+    setSaveError('');
+    setIsDeleting(true);
+    try {
+      await deleteCurrentUser();
+      onDeleted();
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Unable to delete your account.');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -139,12 +153,21 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                   placeholderTextColor={colors.mutedText}
                   style={[styles.input, { color: colors.textDark, borderColor: colors.border }]}
                 />
-                {['Update email', 'Update password', 'Delete account'].map((label) => (
-                  <Pressable key={label} onPress={() => setPlaceholder(label)} style={[styles.action, { borderColor: colors.border }]}>
-                    <Text style={[styles.actionText, { color: label === 'Delete account' ? '#C94A4A' : colors.textDark, fontSize: 16 * settings.textScale }]}>{label}</Text>
+                {['Update email', 'Update password'].map((label) => (
+                  <Pressable key={label} onPress={() => setPlaceholder(label)} style={[styles.action, { borderColor: colors.border }]}> 
+                    <Text style={[styles.actionText, { color: colors.textDark, fontSize: 16 * settings.textScale }]}>{label}</Text>
                     <Text style={[styles.comingSoon, { color: colors.mutedText, fontSize: 13 * settings.textScale }]}>Coming soon</Text>
                   </Pressable>
                 ))}
+                <Pressable
+                  onPress={() => setPlaceholder('Delete account')}
+                  disabled={isDeleting || isSaving || DEV_AUTH_BYPASS_ENABLED}
+                  style={[styles.action, { borderColor: '#C94A4A', opacity: DEV_AUTH_BYPASS_ENABLED ? 0.5 : 1 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Delete account"
+                >
+                  <Text style={[styles.actionText, { color: '#C94A4A', fontSize: 16 * settings.textScale }]}>Delete account</Text>
+                </Pressable>
               </>
             )}
           </ScrollView>
@@ -155,10 +178,26 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
         <View style={styles.backdrop}>
           <View style={[styles.notice, { backgroundColor: colors.pageWhite }]}>
             <Text style={[styles.title, { color: colors.textDark }]}>{placeholder}</Text>
-            <Text style={[styles.message, { color: colors.mutedText }]}>This setting will be available in a future update.</Text>
-            <Pressable onPress={() => setPlaceholder(null)} style={[styles.action, { borderColor: colors.border }]}>
-              <Text style={[styles.actionText, { color: colors.accent }]}>Close</Text>
-            </Pressable>
+            {placeholder === 'Delete account' ? (
+              <>
+                <Text style={[styles.message, { color: colors.mutedText }]}>This permanently deletes your account, memberships, and study history. This action cannot be undone.</Text>
+                {DEV_AUTH_BYPASS_ENABLED ? <Text style={[styles.message, { color: '#C94A4A' }]}>Account deletion is unavailable in development bypass mode.</Text> : null}
+                {saveError ? <Text style={[styles.error, { color: '#C94A4A' }]}>{saveError}</Text> : null}
+                <Pressable onPress={() => void deleteAccount()} disabled={isDeleting || DEV_AUTH_BYPASS_ENABLED} style={[styles.action, { borderColor: '#C94A4A', opacity: isDeleting || DEV_AUTH_BYPASS_ENABLED ? 0.5 : 1 }]}> 
+                  <Text style={[styles.actionText, { color: '#C94A4A' }]}>{isDeleting ? 'Deleting…' : 'Permanently delete account'}</Text>
+                </Pressable>
+                <Pressable onPress={() => setPlaceholder(null)} disabled={isDeleting} style={[styles.action, { borderColor: colors.border }]}> 
+                  <Text style={[styles.actionText, { color: colors.accent }]}>Cancel</Text>
+                </Pressable>
+              </>
+            ) : (
+              <>
+                <Text style={[styles.message, { color: colors.mutedText }]}>This setting will be available in a future update.</Text>
+                <Pressable onPress={() => setPlaceholder(null)} style={[styles.action, { borderColor: colors.border }]}> 
+                  <Text style={[styles.actionText, { color: colors.accent }]}>Close</Text>
+                </Pressable>
+              </>
+            )}
           </View>
         </View>
       </Modal>

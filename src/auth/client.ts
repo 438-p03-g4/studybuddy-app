@@ -46,6 +46,22 @@ export async function updateDisplayName(displayName: string): Promise<UserProfil
   return (await response.json()) as UserProfile;
 }
 
+/** Permanently deletes the authenticated user's account and invalidates the session. */
+export async function deleteCurrentUser(): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
+    method: 'DELETE',
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+  });
+
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403) {
+      throw new Error('Your sign-in session has expired. Please sign in again.');
+    }
+    throw new Error(`Backend returned HTTP ${response.status} while deleting your account.`);
+  }
+}
+
 /** Starts the Spring Security OAuth2 authorization redirect. */
 export function startOAuthLogin(provider: 'google' | 'github'): void {
   if (typeof window === 'undefined') {

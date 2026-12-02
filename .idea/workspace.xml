@@ -5,7 +5,13 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="70462827-4281-40ce-8d57-7c5eea4f4635" name="Changes" comment="-">
+      <change beforePath="$PROJECT_DIR$/.idea/caches/deviceStreaming.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/caches/deviceStreaming.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/package-lock.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/package.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/auth/client.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/auth/client.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/AppShell.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/AppShell.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/SettingsModal.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/SettingsModal.tsx" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -36,7 +42,7 @@
   <component name="GithubPullRequestsUISettings"><![CDATA[{
   "selectedUrlAndAccountId": {
     "url": "https://github.com/438-p03-g4/studybuddy-app.git",
-    "accountId": "54389dff-1b0c-4ca8-a610-c76b6bf11ae1"
+    "accountId": "77308a52-eb15-4f3d-ad86-a1a621cea63b"
   }
 }]]></component>
   <component name="McpProjectServerCommands">
@@ -124,7 +130,7 @@
     "cf.first.check.clang-format": "false",
     "cidr.known.project.marker": "true",
     "codeWithMe.voiceChat.enabledByDefault": "false",
-    "git-widget-placeholder": "main",
+    "git-widget-placeholder": "Braeden/deletion",
     "kotlin-language-version-configured": "true",
     "last_opened_file_path": "/Users/braedenmigay/Documents/CSUMB/Fall2026/cst438/p03/studybuddy-app",
     "node.js.detected.package.eslint": "true",
