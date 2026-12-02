@@ -1,6 +1,7 @@
 export type ForumMember = {
   id: number;
   displayName: string;
+  owner: boolean;
 };
 
 export type ForumMessage = {
@@ -17,7 +18,9 @@ export type StudyGroupForum = {
     name: string;
     course: string;
     description?: string;
+    ownerId: number | null;
   };
   members: ForumMember[];
   messages: ForumMessage[];
+  currentUserId: number;
 };

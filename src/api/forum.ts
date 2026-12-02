@@ -39,6 +39,33 @@ export async function createForumMessage(groupId: string, content: string): Prom
   return (await response.json()) as ForumMessage;
 }
 
+export async function leaveStudyGroup(groupId: string): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/groups/${encodeURIComponent(groupId)}/members/me`, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+  if (!response.ok) throw new Error(await getApiError(response, 'Unable to leave this study group.'));
+}
+
+export async function transferStudyGroupOwnership(groupId: string, newOwnerId: number): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/groups/${encodeURIComponent(groupId)}/owner`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ newOwnerId }),
+  });
+  if (!response.ok) throw new Error(await getApiError(response, 'Unable to transfer group ownership.'));
+}
+
+async function getApiError(response: Response, fallback: string): Promise<string> {
+  try {
+    const data = (await response.json()) as { detail?: string; message?: string };
+    return data.detail || data.message || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 function isStudyGroup(value: unknown): value is Record<string, unknown> {
   if (!value || typeof value !== 'object') return false;
   const group = value as Record<string, unknown>;
