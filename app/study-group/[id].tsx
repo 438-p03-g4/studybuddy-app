@@ -12,7 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { createForumMessage, fetchStudyGroupForum } from '@/api/forum';
+import { createForumMessage, fetchStudyGroupForum, leaveStudyGroup, transferStudyGroupOwnership } from '@/api/forum';
 import { AppShell } from '@/components/AppShell';
 import { useSettings } from '@/settings/SettingsContext';
 import type { ForumMessage, StudyGroupForum } from '@/types/forum';
@@ -23,22 +23,24 @@ const MOCK_FORUM: StudyGroupForum = {
     name: 'CST438 Study Buddies',
     course: 'CST438',
     description: 'A friendly place to compare notes, ask questions, and prepare for upcoming assignments.',
+    ownerId: 1,
   },
   members: [
-    { id: 1, displayName: 'Alex Johnson' },
-    { id: 2, displayName: 'Jamie Lee' },
-    { id: 3, displayName: 'Taylor Smith' },
-    { id: 4, displayName: 'Morgan Davis' },
-    { id: 5, displayName: 'Riley Chen' },
-    { id: 6, displayName: 'Jordan Williams' },
-    { id: 7, displayName: 'Casey Brown' },
-    { id: 8, displayName: 'Avery Martinez' },
+    { id: 1, displayName: 'Alex Johnson', owner: true },
+    { id: 2, displayName: 'Jamie Lee', owner: false },
+    { id: 3, displayName: 'Taylor Smith', owner: false },
+    { id: 4, displayName: 'Morgan Davis', owner: false },
+    { id: 5, displayName: 'Riley Chen', owner: false },
+    { id: 6, displayName: 'Jordan Williams', owner: false },
+    { id: 7, displayName: 'Casey Brown', owner: false },
+    { id: 8, displayName: 'Avery Martinez', owner: false },
   ],
   messages: [
     { id: 1, content: 'Welcome to the group! What topics should we cover at our next study session?', authorId: 1, authorName: 'Alex Johnson', createdAt: '2026-11-24T18:30:00Z' },
     { id: 2, content: 'I would like to review the API routing examples from this week.', authorId: 2, authorName: 'Jamie Lee', createdAt: '2026-11-24T19:02:00Z' },
     { id: 3, content: 'That works for me. I can bring a few practice questions.', authorId: 3, authorName: 'Taylor Smith', createdAt: '2026-11-24T19:18:00Z' },
   ],
+  currentUserId: 1,
 };
 
 export default function StudyGroupForumScreen() {
@@ -51,6 +53,10 @@ export default function StudyGroupForumScreen() {
   const [messageText, setMessageText] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [infoVisible, setInfoVisible] = useState(false);
+  const [leaveConfirmVisible, setLeaveConfirmVisible] = useState(false);
+  const [transferVisible, setTransferVisible] = useState(false);
+  const [transferConfirmMember, setTransferConfirmMember] = useState<StudyGroupForum['members'][number] | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -68,6 +74,53 @@ export default function StudyGroupForumScreen() {
       .finally(() => setIsLoading(false));
     return () => controller.abort();
   }, [id]);
+
+  const showFeedback = (type: 'success' | 'error', message: string) => {
+    setFeedback({ type, message });
+    setTimeout(() => setFeedback(null), 2000);
+  };
+
+  const currentUser = forum ? forum.members.find((member) => member.id === forum.currentUserId) : undefined;
+  const isOwner = Boolean(forum && forum.group.ownerId === forum.currentUserId);
+
+  const handleLeavePress = () => {
+    if (!forum || !id) return;
+    if (isOwner) {
+      showFeedback('error', 'Transfer ownership before leaving the group.');
+      return;
+    }
+    setLeaveConfirmVisible(true);
+  };
+
+  const confirmLeave = async () => {
+    if (!forum || !id) return;
+    setLeaveConfirmVisible(false);
+    try {
+      if (id !== 'mock') await leaveStudyGroup(id);
+      showFeedback('success', 'You left the study group.');
+      setTimeout(() => router.replace('/study-groups'), 2000);
+    } catch (error) {
+      showFeedback('error', error instanceof Error ? error.message : 'Unable to leave this study group.');
+    }
+  };
+
+  const confirmTransfer = async () => {
+    if (!forum || !id || !transferConfirmMember) return;
+    const newOwner = transferConfirmMember;
+    try {
+      if (id !== 'mock') await transferStudyGroupOwnership(id, newOwner.id);
+      setForum((current) => current ? {
+        ...current,
+        group: { ...current.group, ownerId: newOwner.id },
+        members: current.members.map((member) => ({ ...member, owner: member.id === newOwner.id })),
+      } : current);
+      setTransferConfirmMember(null);
+      setTransferVisible(false);
+      showFeedback('success', `${newOwner.displayName} is now the group owner.`);
+    } catch (error) {
+      showFeedback('error', error instanceof Error ? error.message : 'Unable to transfer group ownership.');
+    }
+  };
 
   const sendMessage = async () => {
     const content = messageText.trim();
@@ -146,11 +199,99 @@ export default function StudyGroupForumScreen() {
             <Text style={[styles.infoValue, { color: colors.textDark, fontSize: 16 * settings.textScale }]}>{forum?.group.course}</Text>
             <Text style={[styles.infoLabel, { color: colors.mutedText, fontSize: 13 * settings.textScale }]}>Description</Text>
             <Text style={[styles.infoValue, { color: colors.textDark, fontSize: 16 * settings.textScale }]}>{forum?.group.description || 'No description provided.'}</Text>
+            <Text style={[styles.infoLabel, { color: colors.mutedText, fontSize: 13 * settings.textScale }]}>Your Name</Text>
+            <Text style={[styles.infoValue, { color: colors.textDark, fontSize: 16 * settings.textScale }]}>{currentUser?.displayName || 'Unknown user'}</Text>
             <Text style={[styles.infoLabel, { color: colors.mutedText, fontSize: 13 * settings.textScale }]}>Members</Text>
-            {forum?.members.map((member) => <Text key={member.id} style={[styles.member, { color: colors.textDark, fontSize: 16 * settings.textScale }]}>{member.displayName}</Text>)}
+            <ScrollView style={styles.memberList}>
+              {forum?.members.map((member) => (
+                <View key={member.id} style={styles.memberRow}>
+                  <Text style={[styles.member, { color: colors.textDark, fontSize: 16 * settings.textScale }]}>{member.displayName}{member.owner ? ' 👑' : ''}</Text>
+                </View>
+              ))}
+            </ScrollView>
+            <View style={styles.groupActionRow}>
+              {isOwner ? (
+                <Pressable
+                  onPress={() => setTransferVisible(true)}
+                  style={[styles.secondaryAction, { borderColor: colors.accent }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Transfer Ownership"
+                >
+                  <Text style={[styles.secondaryActionText, { color: colors.accent, fontSize: 14 * settings.textScale }]}>Transfer Ownership</Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                onPress={handleLeavePress}
+                style={[styles.dangerAction, { backgroundColor: '#C94A4A' }]}
+                accessibilityRole="button"
+                accessibilityLabel="Leave Group"
+              >
+                <Text style={[styles.actionText, { color: colors.pageWhite, fontSize: 14 * settings.textScale }]}>Leave Group</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       </Modal>
+
+      <Modal visible={leaveConfirmVisible} transparent animationType="fade" onRequestClose={() => setLeaveConfirmVisible(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.confirmCard, { backgroundColor: colors.pageWhite }]}>
+            <Text style={[styles.infoTitle, { color: colors.textDark, fontSize: 20 * settings.textScale }]}>Are you sure?</Text>
+            <Text style={[styles.infoValue, { color: colors.textDark, fontSize: 16 * settings.textScale }]}>You will be removed from this group and it will be removed from your library.</Text>
+            <View style={styles.groupActionRow}>
+              <Pressable onPress={() => setLeaveConfirmVisible(false)} style={[styles.secondaryAction, { borderColor: colors.border }]} accessibilityRole="button" accessibilityLabel="Cancel leaving group">
+                <Text style={[styles.secondaryActionText, { color: colors.textDark, fontSize: 14 * settings.textScale }]}>Cancel</Text>
+              </Pressable>
+              <Pressable onPress={() => void confirmLeave()} style={[styles.dangerAction, { backgroundColor: '#C94A4A' }]} accessibilityRole="button" accessibilityLabel="Confirm leave group">
+                <Text style={[styles.actionText, { color: colors.pageWhite, fontSize: 14 * settings.textScale }]}>Leave Group</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={transferVisible} transparent animationType="fade" onRequestClose={() => { setTransferVisible(false); setTransferConfirmMember(null); }}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.infoCard, { backgroundColor: colors.pageWhite }]}>
+            <View style={styles.infoTitleRow}>
+              <Text style={[styles.infoTitle, { color: colors.textDark, fontSize: 21 * settings.textScale }]}>Transfer Ownership</Text>
+              <Pressable onPress={() => { setTransferVisible(false); setTransferConfirmMember(null); }} accessibilityRole="button" accessibilityLabel="Close transfer ownership">
+                <Text style={[styles.closeText, { color: colors.accent }]}>✕</Text>
+              </Pressable>
+            </View>
+            {transferConfirmMember ? (
+              <>
+                <Text style={[styles.infoValue, { color: colors.textDark, fontSize: 16 * settings.textScale }]}>Are you sure you want to make {transferConfirmMember.displayName} the new owner?</Text>
+                <View style={styles.groupActionRow}>
+                  <Pressable onPress={() => setTransferConfirmMember(null)} style={[styles.secondaryAction, { borderColor: colors.border }]} accessibilityRole="button" accessibilityLabel="Cancel ownership transfer">
+                    <Text style={[styles.secondaryActionText, { color: colors.textDark, fontSize: 14 * settings.textScale }]}>Cancel</Text>
+                  </Pressable>
+                  <Pressable onPress={() => void confirmTransfer()} style={[styles.primaryAction, { backgroundColor: colors.accent }]} accessibilityRole="button" accessibilityLabel="Confirm ownership transfer">
+                    <Text style={[styles.actionText, { color: colors.pageWhite, fontSize: 14 * settings.textScale }]}>Make New Owner</Text>
+                  </Pressable>
+                </View>
+              </>
+            ) : (
+              <ScrollView style={styles.transferList}>
+                {forum?.members.filter((member) => member.id !== forum.currentUserId).map((member) => (
+                  <View key={member.id} style={styles.transferRow}>
+                    <Text style={[styles.member, { color: colors.textDark, fontSize: 16 * settings.textScale }]}>{member.displayName}</Text>
+                    <Pressable onPress={() => setTransferConfirmMember(member)} style={[styles.primaryAction, { backgroundColor: colors.accent }]} accessibilityRole="button" accessibilityLabel={`Make ${member.displayName} new owner`}>
+                      <Text style={[styles.actionText, { color: colors.pageWhite, fontSize: 13 * settings.textScale }]}>Make New Owner</Text>
+                    </Pressable>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
+
+      {feedback ? (
+        <View pointerEvents="none" testID="group-feedback" style={[styles.feedbackPopup, { backgroundColor: feedback.type === 'success' ? '#2E7D32' : '#C94A4A' }]}>
+          <Text style={[styles.feedbackText, { color: colors.pageWhite, fontSize: 15 * settings.textScale }]}>{feedback.message}</Text>
+        </View>
+      ) : null}
     </AppShell>
   );
 }
@@ -196,4 +337,17 @@ const styles = StyleSheet.create({
   infoLabel: { fontWeight: '700', marginTop: 8 },
   infoValue: { lineHeight: 22 },
   member: { paddingVertical: 2 },
+  memberList: { maxHeight: 190 },
+  memberRow: { paddingVertical: 2 },
+  groupActionRow: { flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 10, marginTop: 12 },
+  secondaryAction: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10 },
+  secondaryActionText: { fontWeight: '700' },
+  dangerAction: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10 },
+  primaryAction: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10 },
+  actionText: { fontWeight: '700', textAlign: 'center' },
+  confirmCard: { width: '100%', maxWidth: 460, borderRadius: 16, padding: 22, gap: 14 },
+  transferList: { maxHeight: 360 },
+  transferRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 8 },
+  feedbackPopup: { position: 'absolute', bottom: 24, left: 20, right: 20, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 13, alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 5 },
+  feedbackText: { fontWeight: '700', textAlign: 'center' },
 });
