@@ -25,6 +25,28 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test('updates the display name with a PATCH request', async ({ page }) => {
+  let displayNameRequestReceived = false;
+  await page.route('**/api/auth/me/display-name', async (route) => {
+    expect(route.request().method()).toBe('PATCH');
+    displayNameRequestReceived = true;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ id: 1, email: 'e2e@example.com', displayName: 'Updated User' }),
+    });
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open account settings' }).click();
+  await page.getByText('User Settings', { exact: true }).click();
+  await page.getByPlaceholder('Your display name').fill('Updated User');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+
+  await expect(page.getByText('Updated User', { exact: true })).toBeVisible();
+  expect(displayNameRequestReceived).toBe(true);
+});
+
 test('opens My Study Groups and shows the available group links', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open menu' }).click();
