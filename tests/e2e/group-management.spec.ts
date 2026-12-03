@@ -5,6 +5,8 @@ const randomGroups = [
   { id: 2, name: 'Mobile Developers', course: 'CST499' },
 ];
 
+const joinableGroup = { id: 99, name: 'Joinable Test Group', course: 'CST438' };
+
 // The app waits for the current-user request before rendering protected pages.
 // Keep these UI tests focused on group management by supplying an authenticated
 // test user instead of depending on a running auth service.
@@ -66,7 +68,7 @@ test('joins a group, shows a success popup, and removes it from the results', as
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ groupId: 1, userId: 1 }),
+      body: JSON.stringify({ groupId: joinableGroup.id, userId: 1 }),
       });
       return;
     }
@@ -74,16 +76,16 @@ test('joins a group, shows a success popup, and removes it from the results', as
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify([randomGroups[0]]),
+      body: JSON.stringify([joinableGroup]),
     });
   });
 
   await page.goto('/find-study-groups');
-  await expect(page.getByText('CST438 Study Group', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Join CST438 Study Group' }).click();
+  await expect(page.getByText('Joinable Test Group', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Join Joinable Test Group' }).click();
 
-  await expect(page.getByRole('button', { name: 'Open CST438 Study Group' })).toHaveCount(0);
-  await expect(page.getByTestId('group-feedback')).toContainText('You joined CST438 Study Group.');
+  await expect(page.getByRole('button', { name: 'Open Joinable Test Group' })).toHaveCount(0);
+  await expect(page.getByTestId('group-feedback')).toContainText('You joined Joinable Test Group.');
   expect(joinRequestReceived).toBe(true);
 });
 
