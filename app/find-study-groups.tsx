@@ -53,7 +53,7 @@ export default function FindStudyGroupsScreen() {
       controller.abort();
       clearTimeout(timeout);
     };
-  }, [query, joinedGroupIds]);
+  }, [query]);
 
   const showFeedback = (type: 'success' | 'error', message: string) => {
     setFeedback({ type, message });
