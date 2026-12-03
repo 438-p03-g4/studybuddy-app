@@ -8,6 +8,7 @@ import type { UserProfile } from '@/auth/client';
 import { colors } from '@/constants/theme';
 import { DEV_AUTH_BYPASS_ENABLED, DEV_AUTH_USER } from '@/auth/devBypass';
 import { SettingsProvider } from '@/settings/SettingsContext';
+import { StudyTimerProvider } from '@/timers/StudyTimerContext';
 
 export default function RootLayout() {
   const pathname = usePathname();
@@ -87,12 +88,14 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <SettingsProvider initialDisplayName={currentUser?.displayName ?? ''}>
         <AuthContextProvider value={currentUser}>
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: '#FFFFFF' },
-            }}
-          />
+          <StudyTimerProvider>
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: '#FFFFFF' },
+              }}
+            />
+          </StudyTimerProvider>
         </AuthContextProvider>
       </SettingsProvider>
     </>

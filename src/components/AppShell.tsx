@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Modal, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
@@ -30,6 +30,8 @@ export function AppShell({ children }: AppShellProps) {
       router.push('/study-groups');
     } else if (item === 'Find Study Groups') {
       router.push('/find-study-groups');
+    } else if (item === 'Create Study Timer') {
+      router.push('/create-study-timer' as Href);
     }
   };
 
