@@ -47,6 +47,32 @@ test('updates the display name with a PATCH request', async ({ page }) => {
   expect(displayNameRequestReceived).toBe(true);
 });
 
+test('deletes the account with a DELETE request', async ({ page }) => {
+  let deleteRequestReceived = false;
+  await page.route('**/api/auth/me', async (route) => {
+    if (route.request().method() === 'DELETE') {
+      deleteRequestReceived = true;
+      await route.fulfill({ status: 204 });
+      return;
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ id: 1, email: 'e2e@example.com', displayName: 'E2E User' }),
+    });
+  });
+  page.on('dialog', (dialog) => void dialog.accept());
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open account settings' }).click();
+  await page.getByText('User Settings', { exact: true }).click();
+  await page.getByRole('button', { name: 'Delete account' }).click();
+
+  await expect.poll(() => deleteRequestReceived).toBe(true);
+  await expect(page).toHaveURL(/\/login$/);
+});
+
 test('opens My Study Groups and shows the available group links', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open menu' }).click();
