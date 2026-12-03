@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -27,7 +27,7 @@ export default function FindStudyGroupsScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [joiningGroupId, setJoiningGroupId] = useState<string | null>(null);
-  const [joinedGroupIds, setJoinedGroupIds] = useState<string[]>([]);
+  const joinedGroupIds = useRef(new Set<string>());
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   useEffect(() => {
@@ -38,7 +38,7 @@ export default function FindStudyGroupsScreen() {
 
       try {
         const loadedGroups = await fetchStudyGroups(query, controller.signal);
-        setGroups(loadedGroups.filter((group) => !joinedGroupIds.includes(group.id)));
+        setGroups(loadedGroups.filter((group) => !joinedGroupIds.current.has(group.id)));
       } catch (error) {
         if (!controller.signal.aborted) {
           setGroups([]);
@@ -65,7 +65,7 @@ export default function FindStudyGroupsScreen() {
     setJoiningGroupId(group.id);
     try {
       await joinStudyGroup(group.id);
-      setJoinedGroupIds((currentIds) => currentIds.includes(group.id) ? currentIds : [...currentIds, group.id]);
+      joinedGroupIds.current.add(group.id);
       setGroups((currentGroups) => currentGroups.filter((currentGroup) => currentGroup.id !== group.id));
       showFeedback('success', `You joined ${group.name}.`);
     } catch (error) {
@@ -75,7 +75,7 @@ export default function FindStudyGroupsScreen() {
     }
   };
 
-  const visibleGroups = groups.filter((group) => !joinedGroupIds.includes(group.id));
+  const visibleGroups = groups.filter((group) => !joinedGroupIds.current.has(group.id));
 
   return (
     <AppShell>
