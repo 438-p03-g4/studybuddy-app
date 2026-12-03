@@ -27,6 +27,7 @@ export default function FindStudyGroupsScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [joiningGroupId, setJoiningGroupId] = useState<string | null>(null);
+  const [joinedGroupIds, setJoinedGroupIds] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   useEffect(() => {
@@ -36,7 +37,8 @@ export default function FindStudyGroupsScreen() {
       setErrorMessage(null);
 
       try {
-        setGroups(await fetchStudyGroups(query, controller.signal));
+        const loadedGroups = await fetchStudyGroups(query, controller.signal);
+        setGroups(loadedGroups.filter((group) => !joinedGroupIds.includes(group.id)));
       } catch (error) {
         if (!controller.signal.aborted) {
           setGroups([]);
@@ -51,7 +53,7 @@ export default function FindStudyGroupsScreen() {
       controller.abort();
       clearTimeout(timeout);
     };
-  }, [query]);
+  }, [query, joinedGroupIds]);
 
   const showFeedback = (type: 'success' | 'error', message: string) => {
     setFeedback({ type, message });
@@ -63,6 +65,7 @@ export default function FindStudyGroupsScreen() {
     setJoiningGroupId(group.id);
     try {
       await joinStudyGroup(group.id);
+      setJoinedGroupIds((currentIds) => currentIds.includes(group.id) ? currentIds : [...currentIds, group.id]);
       setGroups((currentGroups) => currentGroups.filter((currentGroup) => currentGroup.id !== group.id));
       showFeedback('success', `You joined ${group.name}.`);
     } catch (error) {
@@ -109,7 +112,7 @@ export default function FindStudyGroupsScreen() {
             contentContainerStyle={styles.groupListContent}
             showsVerticalScrollIndicator={false}
           >
-            {groups.map((group) => (
+            {groups.filter((group) => !joinedGroupIds.includes(group.id)).map((group) => (
               <StudyGroupLink
                 key={group.id}
                 group={group}
