@@ -57,6 +57,36 @@ test('searches groups and opens the group creation page', async ({ page }) => {
   await expect(page.getByText('Create Study Group', { exact: true })).toBeVisible();
 });
 
+test('joins a group, shows a success popup, and removes it from the results', async ({ page }) => {
+  let joinRequestReceived = false;
+
+  await page.route('**/groups*', async (route) => {
+    if (route.request().method() === 'POST') {
+      joinRequestReceived = true;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ groupId: 1, userId: 1 }),
+      });
+      return;
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([randomGroups[0]]),
+    });
+  });
+
+  await page.goto('/find-study-groups');
+  await expect(page.getByText('CST438 Study Group', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Join CST438 Study Group' }).click();
+
+  await expect(page.getByText('CST438 Study Group', { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('group-feedback')).toContainText('You joined CST438 Study Group.');
+  expect(joinRequestReceived).toBe(true);
+});
+
 test('cancels group creation and resets the form', async ({ page }) => {
   await page.goto('/create-group');
   await page.getByLabel('Group name').fill('Temporary Group');
