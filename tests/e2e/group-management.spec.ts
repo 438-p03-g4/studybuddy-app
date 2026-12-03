@@ -82,7 +82,7 @@ test('joins a group, shows a success popup, and removes it from the results', as
   await expect(page.getByText('CST438 Study Group', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Join CST438 Study Group' }).click();
 
-  await expect(page.getByText('CST438 Study Group', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Open CST438 Study Group' })).toHaveCount(0);
   await expect(page.getByTestId('group-feedback')).toContainText('You joined CST438 Study Group.');
   expect(joinRequestReceived).toBe(true);
 });

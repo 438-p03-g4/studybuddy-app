@@ -75,6 +75,8 @@ export default function FindStudyGroupsScreen() {
     }
   };
 
+  const visibleGroups = groups.filter((group) => !joinedGroupIds.includes(group.id));
+
   return (
     <AppShell>
       <View style={[styles.pageContent, { backgroundColor: themeColors.pageWhite }]}>
@@ -104,7 +106,7 @@ export default function FindStudyGroupsScreen() {
           <ActivityIndicator color={themeColors.accent} style={styles.loading} />
         ) : errorMessage ? (
           <Text style={[styles.errorMessage, { color: themeColors.textDark, fontSize: 15 * settings.textScale }]}>{errorMessage}</Text>
-        ) : groups.length === 0 ? (
+        ) : visibleGroups.length === 0 ? (
           <Text style={[styles.emptyState, { color: themeColors.mutedText, fontSize: 16 * settings.textScale }]}>No Groups Found</Text>
         ) : (
           <ScrollView
@@ -112,7 +114,7 @@ export default function FindStudyGroupsScreen() {
             contentContainerStyle={styles.groupListContent}
             showsVerticalScrollIndicator={false}
           >
-            {groups.filter((group) => !joinedGroupIds.includes(group.id)).map((group) => (
+            {visibleGroups.map((group) => (
               <StudyGroupLink
                 key={group.id}
                 group={group}
