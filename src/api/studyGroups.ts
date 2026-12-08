@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '@/api/config';
+import { authenticatedFetch } from '@/auth/authenticatedFetch';
 import type { StudyGroup } from '@/types/studyGroup';
 
 type StudyGroupResponse = {
@@ -25,8 +25,7 @@ export async function fetchStudyGroups(
   if (trimmedQuery) params.set('query', trimmedQuery);
 
   const queryString = params.toString();
-  const response = await fetch(`${API_BASE_URL}/groups${queryString ? `?${queryString}` : ''}`, {
-    credentials: 'include',
+  const response = await authenticatedFetch(`/groups${queryString ? `?${queryString}` : ''}`, {
     headers: { Accept: 'application/json' },
     signal,
   });
@@ -48,9 +47,8 @@ export async function fetchStudyGroups(
 }
 
 export async function createStudyGroup(input: CreateStudyGroupInput): Promise<StudyGroup> {
-  const response = await fetch(`${API_BASE_URL}/groups`, {
+  const response = await authenticatedFetch(`/groups`, {
     method: 'POST',
-    credentials: 'include',
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',

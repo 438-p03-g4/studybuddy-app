@@ -1,10 +1,9 @@
-import { API_BASE_URL } from '@/api/config';
+import { authenticatedFetch } from '@/auth/authenticatedFetch';
 import type { StudyGroup } from '@/types/studyGroup';
 import type { ForumMessage, StudyGroupForum } from '@/types/forum';
 
 export async function fetchMyStudyGroups(signal?: AbortSignal): Promise<StudyGroup[]> {
-  const response = await fetch(`${API_BASE_URL}/groups/mine`, {
-    credentials: 'include',
+  const response = await authenticatedFetch(`/groups/mine`, {
     headers: { Accept: 'application/json' },
     signal,
   });
@@ -15,8 +14,7 @@ export async function fetchMyStudyGroups(signal?: AbortSignal): Promise<StudyGro
 }
 
 export async function fetchStudyGroupForum(groupId: string, signal?: AbortSignal): Promise<StudyGroupForum> {
-  const response = await fetch(`${API_BASE_URL}/groups/${encodeURIComponent(groupId)}/forum`, {
-    credentials: 'include',
+  const response = await authenticatedFetch(`/groups/${encodeURIComponent(groupId)}/forum`, {
     headers: { Accept: 'application/json' },
     signal,
   });
@@ -29,9 +27,8 @@ export async function fetchStudyGroupForum(groupId: string, signal?: AbortSignal
 }
 
 export async function createForumMessage(groupId: string, content: string): Promise<ForumMessage> {
-  const response = await fetch(`${API_BASE_URL}/groups/${encodeURIComponent(groupId)}/messages`, {
+  const response = await authenticatedFetch(`/groups/${encodeURIComponent(groupId)}/messages`, {
     method: 'POST',
-    credentials: 'include',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify({ content }),
   });
@@ -40,17 +37,15 @@ export async function createForumMessage(groupId: string, content: string): Prom
 }
 
 export async function leaveStudyGroup(groupId: string): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/groups/${encodeURIComponent(groupId)}/members/me`, {
+  const response = await authenticatedFetch(`/groups/${encodeURIComponent(groupId)}/members/me`, {
     method: 'DELETE',
-    credentials: 'include',
   });
   if (!response.ok) throw new Error(await getApiError(response, 'Unable to leave this study group.'));
 }
 
 export async function transferStudyGroupOwnership(groupId: string, newOwnerId: number): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/groups/${encodeURIComponent(groupId)}/owner`, {
+  const response = await authenticatedFetch(`/groups/${encodeURIComponent(groupId)}/owner`, {
     method: 'PATCH',
-    credentials: 'include',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify({ newOwnerId }),
   });

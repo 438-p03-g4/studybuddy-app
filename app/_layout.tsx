@@ -44,7 +44,10 @@ export default function RootLayout() {
     };
   }, []);
 
-  const isLoginRoute = pathname === '/login' || pathname === '/login/success';
+  const isLoginRoute =
+    pathname === '/login' ||
+    pathname === '/login/success' ||
+    pathname === '/auth';
 
   if (authState === 'checking' && !isLoginRoute) {
     return (
