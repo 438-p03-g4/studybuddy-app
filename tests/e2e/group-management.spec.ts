@@ -5,9 +5,12 @@ const randomGroups = [
   { id: 2, name: 'Mobile Developers', course: 'CST499' },
 ];
 
-// The app waits for the current-user request before rendering protected pages.
-// Keep these UI tests focused on group management by supplying an authenticated
-// test user instead of depending on a running auth service.
+const joinableGroup = {
+  id: '99',
+  name: 'Joinable Test Group',
+  course: 'CST438',
+};
+
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/auth/me', async (route) => {
     await route.fulfill({
@@ -55,6 +58,39 @@ test('searches groups and opens the group creation page', async ({ page }) => {
   await page.getByRole('button', { name: 'Create Group' }).click();
   await expect(page).toHaveURL(/\/create-group$/);
   await expect(page.getByText('Create Study Group', { exact: true })).toBeVisible();
+});
+
+test('joins a group, shows a success popup, and removes it from the results', async ({ page }) => {
+  let joinRequestReceived = false;
+  let hasJoined = false;
+
+  await page.route('**/groups**', async (route) => {
+    if (route.request().method() === 'POST') {
+      joinRequestReceived = true;
+      hasJoined = true;
+
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ groupId: joinableGroup.id, userId: 1 }),
+      });
+      return;
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(hasJoined ? [] : [joinableGroup]),
+    });
+  });
+
+  await page.goto('/find-study-groups');
+  await expect(page.getByText('Joinable Test Group', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Join Joinable Test Group' }).click();
+
+  await expect(page.getByRole('button', { name: 'Open Joinable Test Group' })).toHaveCount(0);
+  await expect(page.getByTestId('group-feedback')).toContainText('You joined Joinable Test Group.');
+  expect(joinRequestReceived).toBe(true);
 });
 
 test('cancels group creation and resets the form', async ({ page }) => {

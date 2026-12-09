@@ -72,6 +72,27 @@ export async function createStudyGroup(input: CreateStudyGroupInput): Promise<St
   };
 }
 
+export async function joinStudyGroup(groupId: string): Promise<void> {
+  const response = await authenticatedFetch(
+    `/groups/${encodeURIComponent(groupId)}/members/me`,
+    {
+      method: 'POST',
+    }
+  );
+
+  if (!response.ok) {
+    const data = (await response.json().catch(() => null)) as {
+      detail?: string;
+      message?: string;
+    } | null;
+
+    throw new Error(
+      data?.detail ||
+      data?.message ||
+      `Unable to join study group (${response.status})`
+    );
+  }
+}
 function isStudyGroupResponse(value: unknown): value is StudyGroupResponse {
   if (!value || typeof value !== 'object') return false;
   const group = value as Record<string, unknown>;

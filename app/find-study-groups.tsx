@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -10,7 +10,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { fetchStudyGroups } from '@/api/studyGroups';
+import { fetchStudyGroups, joinStudyGroup } from '@/api/studyGroups';
 import { AppShell } from '@/components/AppShell';
 import { colors, spacing } from '@/constants/theme';
 import type { StudyGroup } from '@/types/studyGroup';
@@ -26,6 +26,9 @@ export default function FindStudyGroupsScreen() {
   const [groups, setGroups] = useState<StudyGroup[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [joiningGroupId, setJoiningGroupId] = useState<string | null>(null);
+  const joinedGroupIds = useRef(new Set<string>());
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -34,7 +37,8 @@ export default function FindStudyGroupsScreen() {
       setErrorMessage(null);
 
       try {
-        setGroups(await fetchStudyGroups(query, controller.signal));
+        const loadedGroups = await fetchStudyGroups(query, controller.signal);
+        setGroups(loadedGroups.filter((group) => !joinedGroupIds.current.has(group.id)));
       } catch (error) {
         if (!controller.signal.aborted) {
           setGroups([]);
@@ -50,6 +54,28 @@ export default function FindStudyGroupsScreen() {
       clearTimeout(timeout);
     };
   }, [query]);
+
+  const showFeedback = (type: 'success' | 'error', message: string) => {
+    setFeedback({ type, message });
+    setTimeout(() => setFeedback(null), 2000);
+  };
+
+  const handleJoin = async (group: StudyGroup) => {
+    if (joiningGroupId) return;
+    setJoiningGroupId(group.id);
+    try {
+      await joinStudyGroup(group.id);
+      joinedGroupIds.current.add(group.id);
+      setGroups((currentGroups) => currentGroups.filter((currentGroup) => currentGroup.id !== group.id));
+      showFeedback('success', `You joined ${group.name}.`);
+    } catch (error) {
+      showFeedback('error', error instanceof Error ? error.message : 'Unable to join this study group.');
+    } finally {
+      setJoiningGroupId(null);
+    }
+  };
+
+  const visibleGroups = groups.filter((group) => !joinedGroupIds.current.has(group.id));
 
   return (
     <AppShell>
@@ -79,8 +105,8 @@ export default function FindStudyGroupsScreen() {
         {isLoading ? (
           <ActivityIndicator color={themeColors.accent} style={styles.loading} />
         ) : errorMessage ? (
-          <Text style={styles.errorMessage}>{errorMessage}</Text>
-        ) : groups.length === 0 ? (
+          <Text style={[styles.errorMessage, { color: themeColors.textDark, fontSize: 15 * settings.textScale }]}>{errorMessage}</Text>
+        ) : visibleGroups.length === 0 ? (
           <Text style={[styles.emptyState, { color: themeColors.mutedText, fontSize: 16 * settings.textScale }]}>No Groups Found</Text>
         ) : (
           <ScrollView
@@ -88,16 +114,23 @@ export default function FindStudyGroupsScreen() {
             contentContainerStyle={styles.groupListContent}
             showsVerticalScrollIndicator={false}
           >
-            {groups.map((group) => (
+            {visibleGroups.map((group) => (
               <StudyGroupLink
                 key={group.id}
                 group={group}
                 onPress={() => router.push(`/study-group/${group.id}` as never)}
+                onJoin={() => void handleJoin(group)}
+                isJoining={joiningGroupId === group.id}
               />
             ))}
           </ScrollView>
         )}
       </View>
+      {feedback ? (
+        <View pointerEvents="none" testID="group-feedback" style={[styles.feedbackPopup, { backgroundColor: feedback.type === 'success' ? '#2E7D32' : '#C94A4A' }]}>
+          <Text style={[styles.feedbackText, { color: themeColors.pageWhite, fontSize: 15 * settings.textScale }]}>{feedback.message}</Text>
+        </View>
+      ) : null}
     </AppShell>
   );
 }
@@ -164,7 +197,8 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   errorMessage: {
-    color: '#B42318',
     fontSize: 15,
   },
+  feedbackPopup: { position: 'absolute', bottom: 24, left: 20, right: 20, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 13, alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 5 },
+  feedbackText: { fontWeight: '700', textAlign: 'center' },
 });
