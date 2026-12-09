@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '@/api/config';
+import { authenticatedFetch } from '@/auth/authenticatedFetch';
 import type { StudyGroup } from '@/types/studyGroup';
 
 type StudyGroupResponse = {
@@ -25,8 +25,7 @@ export async function fetchStudyGroups(
   if (trimmedQuery) params.set('query', trimmedQuery);
 
   const queryString = params.toString();
-  const response = await fetch(`${API_BASE_URL}/groups${queryString ? `?${queryString}` : ''}`, {
-    credentials: 'include',
+  const response = await authenticatedFetch(`/groups${queryString ? `?${queryString}` : ''}`, {
     headers: { Accept: 'application/json' },
     signal,
   });
@@ -48,9 +47,8 @@ export async function fetchStudyGroups(
 }
 
 export async function createStudyGroup(input: CreateStudyGroupInput): Promise<StudyGroup> {
-  const response = await fetch(`${API_BASE_URL}/groups`, {
+  const response = await authenticatedFetch(`/groups`, {
     method: 'POST',
-    credentials: 'include',
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',
@@ -75,18 +73,26 @@ export async function createStudyGroup(input: CreateStudyGroupInput): Promise<St
 }
 
 export async function joinStudyGroup(groupId: string): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/groups/${encodeURIComponent(groupId)}/members/me`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: { Accept: 'application/json' },
-  });
+  const response = await authenticatedFetch(
+    `/groups/${encodeURIComponent(groupId)}/members/me`,
+    {
+      method: 'POST',
+    }
+  );
 
   if (!response.ok) {
-    const data = await response.json().catch(() => null) as { detail?: string; message?: string } | null;
-    throw new Error(data?.detail || data?.message || `Unable to join study group (${response.status})`);
+    const data = (await response.json().catch(() => null)) as {
+      detail?: string;
+      message?: string;
+    } | null;
+
+    throw new Error(
+      data?.detail ||
+      data?.message ||
+      `Unable to join study group (${response.status})`
+    );
   }
 }
-
 function isStudyGroupResponse(value: unknown): value is StudyGroupResponse {
   if (!value || typeof value !== 'object') return false;
   const group = value as Record<string, unknown>;
