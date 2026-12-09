@@ -6,59 +6,41 @@ import {
   Text,
   View,
 } from 'react-native';
-import { startOAuthLogin } from '@/auth/client';
 import { useGitHubLogin } from '@/auth/useGitHubLogin';
-import { colors } from '@/constants/theme';
+import { useGoogleLogin } from '@/auth/useGoogleLogin';
 import { useSettings } from '@/settings/SettingsContext';
 
 export default function LoginScreen() {
   const github = useGitHubLogin();
-  const [googleError, setGoogleError] = useState('');
-  const [googleLoading, setGoogleLoading] = useState(false);
-  const [provider, setProvider] = useState<'google' | 'github'>('github');
+  const google = useGoogleLogin();
 
-  const { colors: themeColors, settings } = useSettings();
+  const [provider, setProvider] = useState<'google' | 'github'>('google');
 
-  const isLoading = googleLoading || github.isLoading;
-  const error = provider === 'google' ? googleError : github.error;
+  const { colors, settings } = useSettings();
 
-  function signInWithGoogle() {
-    setProvider('google');
-    setGoogleError('');
-    setGoogleLoading(true);
+  const isLoading = github.isLoading || google.isLoading;
+  const error = provider === 'google' ? google.error : github.error;
 
-    try {
-      startOAuthLogin('google');
-    } catch (cause) {
-      setGoogleLoading(false);
-      setGoogleError(
-        cause instanceof Error
-          ? cause.message
-          : 'Could not start sign-in.'
-      );
-    }
-  }
+  function signIn(selectedProvider: 'google' | 'github') {
+    setProvider(selectedProvider);
 
-  function signInWithGitHub() {
-    setProvider('github');
-    void github.signIn();
+    const login = selectedProvider === 'google' ? google : github;
+    void login.signIn();
   }
 
   return (
-    <View
-      style={[styles.page, { backgroundColor: themeColors.pageWhite }]}
-    >
+    <View style={[styles.page, { backgroundColor: colors.pageWhite }]}>
       <View
         style={[
           styles.card,
-          { backgroundColor: themeColors.todoBackground },
+          { backgroundColor: colors.todoBackground },
         ]}
       >
         <Text
           style={[
             styles.title,
             {
-              color: themeColors.textDark,
+              color: colors.textDark,
               fontSize: 28 * settings.textScale,
             },
           ]}
@@ -70,7 +52,7 @@ export default function LoginScreen() {
           style={[
             styles.subtitle,
             {
-              color: themeColors.mutedText,
+              color: colors.mutedText,
               fontSize: 16 * settings.textScale,
             },
           ]}
@@ -85,25 +67,23 @@ export default function LoginScreen() {
         ) : null}
 
         {isLoading ? (
-          <ActivityIndicator color={themeColors.accent} />
+          <ActivityIndicator color={colors.accent} />
         ) : null}
 
         <Pressable
           accessibilityRole="button"
-          disabled={isLoading}
-          onPress={signInWithGoogle}
+          disabled={isLoading || !google.isReady}
+          onPress={() => signIn('google')}
           style={[
             styles.button,
-            { backgroundColor: themeColors.accent },
+            { backgroundColor: colors.accent },
+            (isLoading || !google.isReady) && styles.disabled,
           ]}
         >
           <Text
             style={[
               styles.buttonText,
-              {
-                color: themeColors.pageWhite,
-                fontSize: 16 * settings.textScale,
-              },
+              { fontSize: 16 * settings.textScale },
             ]}
           >
             Continue with Google
@@ -113,7 +93,7 @@ export default function LoginScreen() {
         <Pressable
           accessibilityRole="button"
           disabled={isLoading || !github.isReady}
-          onPress={signInWithGitHub}
+          onPress={() => signIn('github')}
           style={[
             styles.button,
             styles.githubButton,
@@ -123,10 +103,7 @@ export default function LoginScreen() {
           <Text
             style={[
               styles.buttonText,
-              {
-                color: '#FFFFFF',
-                fontSize: 16 * settings.textScale,
-              },
+              { fontSize: 16 * settings.textScale },
             ]}
           >
             Continue with GitHub
@@ -167,6 +144,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   buttonText: {
+    color: '#FFFFFF',
     fontWeight: '700',
   },
   githubButton: {
