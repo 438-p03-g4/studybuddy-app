@@ -7,7 +7,9 @@ import { fetchCurrentUser } from '@/auth/client';
 import type { UserProfile } from '@/auth/client';
 import { colors } from '@/constants/theme';
 import { DEV_AUTH_BYPASS_ENABLED, DEV_AUTH_USER } from '@/auth/devBypass';
+import { LastPageTracker } from '@/navigation/LastPageTracker';
 import { SettingsProvider } from '@/settings/SettingsContext';
+import { SyncProvider } from '@/sync/SyncProvider';
 import { StudyTimerProvider } from '@/timers/StudyTimerContext';
 
 export default function RootLayout() {
@@ -92,12 +94,15 @@ export default function RootLayout() {
       <SettingsProvider initialDisplayName={currentUser?.displayName ?? ''}>
         <AuthContextProvider value={currentUser}>
           <StudyTimerProvider>
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: '#FFFFFF' },
-              }}
-            />
+            <SyncProvider>
+              <LastPageTracker />
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: '#FFFFFF' },
+                }}
+              />
+            </SyncProvider>
           </StudyTimerProvider>
         </AuthContextProvider>
       </SettingsProvider>

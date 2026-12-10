@@ -1,12 +1,15 @@
 import { useRouter, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { Modal, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { StudyBuddyLogoMark, UserAvatar } from '@/components/StudyBuddyLogoMark';
 import { useCurrentUser } from '@/auth/AuthContext';
+import { DEV_AUTH_BYPASS_ENABLED } from '@/auth/devBypass';
+import { clearAccessToken } from '@/auth/tokenStorage';
 import { colors, spacing } from '@/constants/theme';
 import { SettingsModal } from '@/components/SettingsModal';
 import { useSettings } from '@/settings/SettingsContext';
+import { useStudyTimers } from '@/timers/StudyTimerContext';
 
 const MENU_ITEMS = ['Home', 'My Study Groups', 'Find Study Groups', 'Create Study Timer'];
 
@@ -17,9 +20,35 @@ type AppShellProps = {
 export function AppShell({ children }: AppShellProps) {
   const router = useRouter();
   const user = useCurrentUser();
-  const { settings, colors: themeColors } = useSettings();
+  const { settings, colors: themeColors, saveSettings } = useSettings();
+  const { clearTimers } = useStudyTimers();
   const [menuVisible, setMenuVisible] = useState(false);
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [accountMenuVisible, setAccountMenuVisible] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
+
+  const handleSignOut = async () => {
+    setSignOutError('');
+    setIsSigningOut(true);
+    try {
+      if (!DEV_AUTH_BYPASS_ENABLED) await clearAccessToken();
+      await clearTimers();
+      // The identity fields are browser-local; clear them before another user signs in.
+      saveSettings({ ...settings, displayName: '', profileImageUri: '' });
+      setAccountMenuVisible(false);
+      if (Platform.OS === 'web') {
+        // Reloading clears the in-memory authenticated user in the root layout.
+        window.location.assign('/login');
+      } else {
+        router.replace('/login' as Href);
+      }
+    } catch (error) {
+      setSignOutError(error instanceof Error ? error.message : 'Unable to log out.');
+    } finally {
+      setIsSigningOut(false);
+    }
+  };
 
   const handleMenuItemPress = (item: string) => {
     setMenuVisible(false);
@@ -50,13 +79,17 @@ export function AppShell({ children }: AppShellProps) {
           </Pressable>
 
           <Pressable
-            onPress={() => setSettingsVisible(true)}
+            onPress={() => {
+              setSignOutError('');
+              setAccountMenuVisible(true);
+            }}
             style={styles.accountButton}
             accessibilityRole="button"
-            accessibilityLabel="Open account settings"
+            accessibilityLabel="Open account menu"
           >
             <UserAvatar uri={settings.profileImageUri} />
             <Text style={[styles.username, { color: themeColors.textDark, fontSize: 15 * settings.textScale }]}>{settings.displayName || user?.displayName || user?.email || 'StudyBuddy User'}</Text>
+            <Text style={[styles.caret, { color: themeColors.mutedText, fontSize: 12 * settings.textScale }]}>▾</Text>
           </Pressable>
         </View>
 
@@ -92,6 +125,40 @@ export function AppShell({ children }: AppShellProps) {
                 <Text style={[styles.menuItemText, { color: themeColors.textDark, fontSize: 15 * settings.textScale }]}>{item}</Text>
               </Pressable>
             ))}
+          </View>
+        </Pressable>
+      </Modal>
+      <Modal
+        visible={accountMenuVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAccountMenuVisible(false)}
+      >
+        <Pressable style={styles.accountBackdrop} onPress={() => setAccountMenuVisible(false)}>
+          <View style={[styles.menuPopup, { backgroundColor: themeColors.pageWhite }]}>
+            <Pressable
+              onPress={() => {
+                setAccountMenuVisible(false);
+                setSettingsVisible(true);
+              }}
+              style={styles.menuItem}
+              accessibilityRole="button"
+              accessibilityLabel="Account settings"
+            >
+              <Text style={[styles.menuItemText, { color: themeColors.textDark, fontSize: 15 * settings.textScale }]}>Account settings</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => void handleSignOut()}
+              disabled={isSigningOut}
+              style={styles.menuItem}
+              accessibilityRole="button"
+              accessibilityLabel="Log out"
+            >
+              <Text style={[styles.menuItemText, { color: themeColors.textDark, fontSize: 15 * settings.textScale }]}>{isSigningOut ? 'Logging out…' : 'Log out'}</Text>
+            </Pressable>
+            {signOutError ? (
+              <Text accessibilityRole="alert" style={[styles.signOutError, { fontSize: 13 * settings.textScale }]}>{signOutError}</Text>
+            ) : null}
           </View>
         </Pressable>
       </Modal>
@@ -145,6 +212,24 @@ const styles = StyleSheet.create({
     color: colors.textDark,
     fontSize: 15,
     fontWeight: '500',
+  },
+  caret: {
+    color: colors.mutedText,
+    fontSize: 12,
+  },
+  accountBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.15)',
+    alignItems: 'flex-end',
+    paddingTop: 64,
+    paddingRight: 20,
+  },
+  signOutError: {
+    color: '#C94A4A',
+    fontSize: 13,
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+    maxWidth: 260,
   },
   accentBar: {
     height: 52,

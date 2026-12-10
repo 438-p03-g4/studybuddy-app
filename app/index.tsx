@@ -9,17 +9,22 @@ import {
   View,
 } from 'react-native';
 import { AppShell } from '@/components/AppShell';
+import { useCurrentUser } from '@/auth/AuthContext';
 import { colors, spacing } from '@/constants/theme';
 import { TodoListItem } from '@/components/TodoListItem';
 import { loadTodos, removeTodo } from '@/storage/todoStore';
 import type { TodoItem } from '@/types/todo';
 import { useSettings } from '@/settings/SettingsContext';
 import { useStudyTimers } from '@/timers/StudyTimerContext';
+import { useSync } from '@/sync/SyncProvider';
 
 export default function HomeScreen() {
   const router = useRouter();
   const { colors: themeColors, settings } = useSettings();
-  const { timers, cancelTimer } = useStudyTimers();
+  const user = useCurrentUser();
+  const userKey = user ? String(user.id) : null;
+  const { deleteTimer, deleteTodo, syncVersion } = useSync();
+  const { timers, isLoaded: timersLoaded, cancelTimer } = useStudyTimers();
   const [todos, setTodos] = useState<TodoItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [now, setNow] = useState(Date.now());
@@ -30,15 +35,22 @@ export default function HomeScreen() {
   }, []);
 
   const refreshTodos = useCallback(async () => {
+    if (!userKey) return;
     setIsLoading(true);
-    setTodos(await loadTodos());
+    setTodos(await loadTodos(userKey));
     setIsLoading(false);
-  }, []);
+  }, [userKey]);
 
   const completeTodo = async (todoId: string) => {
-    await removeTodo(todoId);
+    if (!userKey) return;
+    await removeTodo(userKey, todoId);
     setTodos((currentTodos) => currentTodos.filter((todo) => todo.id !== todoId));
+    await deleteTodo(todoId);
   };
+
+  useEffect(() => {
+    if (syncVersion > 0 && userKey) void loadTodos(userKey).then(setTodos);
+  }, [syncVersion, userKey]);
 
   useFocusEffect(
     useCallback(() => {
@@ -91,7 +103,9 @@ export default function HomeScreen() {
                 <Text style={[styles.addButtonText, { color: themeColors.pageWhite, fontSize: 14 * settings.textScale }]}>+ Start Timer</Text>
               </Pressable>
             </View>
-            {timers.length === 0 ? (
+            {!timersLoaded ? (
+              <ActivityIndicator color={themeColors.accent} style={styles.loading} />
+            ) : timers.length === 0 ? (
               <Text style={[styles.noTimers, { color: themeColors.mutedText, fontSize: 16 * settings.textScale }]}>No active timers. Start one to begin a focused session.</Text>
             ) : (
               <View style={styles.timerList}>
@@ -109,7 +123,7 @@ export default function HomeScreen() {
                         </Text>
                       </View>
                       <Pressable
-                        onPress={() => cancelTimer(timer.id)}
+                        onPress={() => { cancelTimer(timer.id); void deleteTimer(timer.id); }}
                         accessibilityRole="button"
                         accessibilityLabel={`Cancel timer for ${timer.goal}`}
                         style={styles.cancelTimerButton}
