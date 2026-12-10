@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { useRouter } from 'expo-router';
 import { Platform } from 'react-native';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import {
   CodeChallengeMethod,
   ResponseType,
@@ -7,12 +9,14 @@ import {
 } from 'expo-auth-session';
 import {
   exchangeGoogleCode,
+  exchangeGoogleIdToken,
   getGoogleRedirectUri,
   GOOGLE_CLIENT_ID,
   GOOGLE_DISCOVERY,
 } from '@/auth/googleLogin';
 
 export function useGoogleLogin() {
+  const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -33,8 +37,36 @@ export function useGoogleLogin() {
   async function signIn(): Promise<void> {
     setError('');
 
-    if (Platform.OS !== 'web' || typeof window === 'undefined') {
-      setError('Google sign-in on this platform is not available yet.');
+    if (Platform.OS !== 'web') {
+      if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID === 'YOUR_GOOGLE_CLIENT_ID') {
+        setError('Google sign-in is not configured.');
+        return;
+      }
+
+      setIsLoading(true);
+
+      try {
+        GoogleSignin.configure({ webClientId: GOOGLE_CLIENT_ID });
+        await GoogleSignin.hasPlayServices({
+          showPlayServicesUpdateDialog: true,
+        });
+        const result = await GoogleSignin.signIn();
+
+        if (result.type === 'cancelled') return;
+        if (!result.data.idToken) {
+          throw new Error('Google did not return an ID token.');
+        }
+
+        await exchangeGoogleIdToken(result.data.idToken);
+        router.replace('/');
+      } catch (cause) {
+        setError(
+          cause instanceof Error ? cause.message : 'Google sign-in failed.'
+        );
+      } finally {
+        setIsLoading(false);
+      }
+
       return;
     }
 
@@ -71,7 +103,7 @@ export function useGoogleLogin() {
         redirectUri
       );
 
-      window.location.replace('/');
+      router.replace('/');
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -87,6 +119,8 @@ export function useGoogleLogin() {
     signIn,
     isLoading,
     error,
-    isReady: request !== null,
+    isReady: Platform.OS !== 'web'
+      ? Boolean(GOOGLE_CLIENT_ID)
+      : request !== null,
   };
 }

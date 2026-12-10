@@ -12,7 +12,8 @@
     "plugins": [
       "expo-router",
       "expo-web-browser",
-      "expo-secure-store"
+      "expo-secure-store",
+      "@react-native-google-signin/google-signin"
     ],
     "web": {
       "bundler": "metro",
@@ -20,6 +21,9 @@
     },
     "android": {
       "package": "com.example.studybuddy_android"
+    },
+    "ios": {
+      "bundleIdentifier": "com.example.studybuddy-android"
     }
   }
 }

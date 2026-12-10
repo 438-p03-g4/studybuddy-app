@@ -91,3 +91,53 @@ export async function exchangeGoogleCode(
     displayName: user.displayName,
   };
 }
+
+export async function exchangeGoogleIdToken(
+  idToken: string
+): Promise<UserProfile> {
+  const response = await fetch(`${API_BASE_URL}/auth/google/id-token`, {
+    method: 'POST',
+    credentials: 'omit',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ idToken }),
+  });
+
+  const body: unknown = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    throw new Error(`Google sign-in failed (HTTP ${response.status}).`);
+  }
+
+  if (
+    !isRecord(body) ||
+    typeof body.accessToken !== 'string' ||
+    body.tokenType !== 'Bearer' ||
+    typeof body.expiresIn !== 'number' ||
+    !isRecord(body.user)
+  ) {
+    throw new Error('The backend returned an invalid login response.');
+  }
+
+  const user = body.user;
+
+  if (
+    typeof user.id !== 'number' ||
+    !Number.isSafeInteger(user.id) ||
+    user.id <= 0 ||
+    typeof user.email !== 'string' ||
+    typeof user.displayName !== 'string'
+  ) {
+    throw new Error('The backend returned an invalid user profile.');
+  }
+
+  await saveAccessToken(body.accessToken, body.expiresIn);
+
+  return {
+    id: user.id,
+    email: user.email,
+    displayName: user.displayName,
+  };
+}
