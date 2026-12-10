@@ -12,21 +12,27 @@ import {
 } from 'react-native';
 import { colors } from '@/constants/theme';
 import { ResponsivePage } from '@/components/ResponsivePage';
+import { useCurrentUser } from '@/auth/AuthContext';
 import { createTodo, loadTodos, saveTodos } from '@/storage/todoStore';
 import { useSettings } from '@/settings/SettingsContext';
+import { useSync } from '@/sync/SyncProvider';
 
 export default function CreateTodoScreen() {
   const router = useRouter();
+  const user = useCurrentUser();
+  const { requestSync } = useSync();
   const { colors: themeColors, settings } = useSettings();
   const [title, setTitle] = useState('');
   const [tag, setTag] = useState('');
 
   const handleCreate = async () => {
     const trimmedTitle = title.trim();
-    if (!trimmedTitle) return;
+    if (!trimmedTitle || !user) return;
 
-    const existing = await loadTodos();
-    await saveTodos([...existing, createTodo(trimmedTitle, tag.trim())]);
+    const userKey = String(user.id);
+    const existing = await loadTodos(userKey);
+    await saveTodos(userKey, [...existing, createTodo(trimmedTitle, tag.trim())]);
+    requestSync();
     setTitle('');
     setTag('');
     router.back();
